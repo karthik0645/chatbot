@@ -1,0 +1,54 @@
+import streamlit as st
+import spacy
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics.pairwise import cosine_similarity
+
+# Load NLP model
+nlp = spacy.load("en_core_web_sm")
+
+# Step 1: Collect FAQs
+faqs = {
+    "What is the warranty period?": "The warranty period is 1 year.",
+    "How to reset my device?": "Press and hold the reset button for 10 seconds.",
+    "Where can I find user manuals?": "You can download manuals from our website support section."
+}
+
+faq_questions = list(faqs.keys())
+vectorizer = TfidfVectorizer()
+faq_vectors = vectorizer.fit_transform(faq_questions)
+
+def chatbot_response(user_input):
+    # Preprocess user input
+    doc = nlp(user_input)
+    processed_input = " ".join([token.lemma_ for token in doc if not token.is_stop])
+    
+    # Match with FAQs
+    user_vector = vectorizer.transform([processed_input])
+    similarity_scores = cosine_similarity(user_vector, faq_vectors)
+    best_match_index = similarity_scores.argmax()
+    
+    return faqs[faq_questions[best_match_index]]
+
+# --- Streamlit UI ---
+st.title("FAQ Chatbot 🤖")
+st.write("Ask me anything about the product!")
+
+# Initialize chat history
+if "chat_history" not in st.session_state:
+    st.session_state.chat_history = []
+
+# User input
+user_query = st.text_input("Your question:")
+
+if user_query:
+    response = chatbot_response(user_query)
+    # Save to chat history
+    st.session_state.chat_history.append(("You", user_query))
+    st.session_state.chat_history.append(("Chatbot", response))
+
+# Display chat history
+for speaker, text in st.session_state.chat_history:
+    if speaker == "You":
+        st.markdown(f"**{speaker}:** {text}")
+    else:
+        st.markdown(f"*{speaker}:* {text}")
